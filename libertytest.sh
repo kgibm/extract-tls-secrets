@@ -37,7 +37,7 @@ cp target/extract-tls-secrets*.jar .
 podman build -f Containerfile --build-arg BASE_IMAGE="${BASE_IMAGE}" -t liberty .
 podman run -p 443:9443 --env TLS_PROTOCOLS="${TLS_PROTOCOLS}" --name liberty --rm liberty &
 sleep 5
-podman exec -it liberty java -jar /tmp/extract-tls-secrets-6.0.1-SNAPSHOT.jar attach 1 /tmp/serverhandshakes.log
+podman exec -it liberty java -jar /tmp/extract-tls-secrets-6.0.2-SNAPSHOT.jar attach 1 /tmp/serverhandshakes.log
 curl -k https://localhost/helloworld
 podman exec -it liberty cat /tmp/serverhandshakes.log
 podman exec -it liberty cat /logs/messages.log
