@@ -128,6 +128,17 @@ public class MasterSecretCallback {
         }
     }
 
+    private static final Class<?> NAMED_GROUP_CREDENTIALS_CLASS;
+    static {
+        Class<?> clazz = null;
+        try {
+            clazz = Class.forName("sun.security.ssl.NamedGroupCredentials");
+        } catch (ClassNotFoundException e) {
+            log.log(Level.SEVERE, "sun.security.ssl.NamedGroupCredentials not found", e);
+        }
+        NAMED_GROUP_CREDENTIALS_CLASS = clazz;
+    }
+
     // Finished$T12FinishedConsumer.onConsumeFinished or Finished$T13FinishedConsumer.onConsumeFinished called
     // context is of type sun.security.ssl.ServerHandshakeContext
     public static void onConsumeFinishedServer(Object context, ByteBuffer message) {
@@ -135,34 +146,37 @@ public class MasterSecretCallback {
             if (context != null) {
                 Object handshakeCredentials = get(context, "handshakeCredentials");
                 if (handshakeCredentials != null) {
-                    String namedGroups = "";
+                    String namedGroup = "";
 
                     @SuppressWarnings("unchecked")
                     List<Object> castHandshakeCredentials = (List<Object>) handshakeCredentials;
 
                     for (Object handshakeCredential : castHandshakeCredentials) {
                         if (handshakeCredential != null) {
-                            Method getNamedGroup = handshakeCredential.getClass().getMethod("getNamedGroup");
-                            getNamedGroup.setAccessible(true);
-                            Object getNamedGroupResult = getNamedGroup.invoke(handshakeCredential);
-                            if (getNamedGroupResult != null) {
-                                // This is a String
-                                Object namedGroupName = get(getNamedGroupResult, "name");
-                                if (namedGroupName != null) {
-                                    if (namedGroups.length() > 0) {
-                                        namedGroups += ",";
+                            // We want to check if handshakeCredential instanceof NamedGroupCredentials
+                            if (NAMED_GROUP_CREDENTIALS_CLASS != null &&
+                                NAMED_GROUP_CREDENTIALS_CLASS.isInstance(handshakeCredential)) {
+                                Method getNamedGroup = handshakeCredential.getClass().getMethod("getNamedGroup");
+                                getNamedGroup.setAccessible(true);
+                                Object getNamedGroupResult = getNamedGroup.invoke(handshakeCredential);
+                                if (getNamedGroupResult != null) {
+                                    // This is a String
+                                    Object namedGroupName = get(getNamedGroupResult, "name");
+                                    if (namedGroupName != null) {
+                                        namedGroup = namedGroupName.toString();
+                                        // Match the first break in Finished.recordEvent
+                                        break;
                                     }
-                                    namedGroups += namedGroupName.toString();
                                 }
                             }
                         }
                     }
 
-                    if (namedGroups.length() > 0) {
+                    if (namedGroup.length() > 0) {
 
                         // Unclear if getting the peer port works
 
-                        write(getLinePrefix() + "ServerHandshakeContext.handshakeCredentials named groups shows: " + namedGroups);
+                        write(getLinePrefix() + "ServerHandshakeContext.handshakeCredentials named groups shows: " + namedGroup);
 
                         // Now let's get more details about the session
                         Object handshakeSessionObject = get(context, "handshakeSession");
