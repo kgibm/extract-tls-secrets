@@ -2,7 +2,7 @@
 set -x
 mvn clean package
 cp target/extract-tls-secrets*.jar .
-podman build -t liberty .
+podman build -f Containerfile_java17_tls12 -t liberty .
 podman run -p 443:9443 --name liberty --rm liberty &
 sleep 5
 podman exec -it liberty java -jar /tmp/extract-tls-secrets-6.0.1-SNAPSHOT.jar attach 1 /tmp/serverhandshakes.log

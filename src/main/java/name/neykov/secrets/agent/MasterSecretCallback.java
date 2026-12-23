@@ -4,6 +4,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Writer;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.security.Key;
@@ -129,6 +130,7 @@ public class MasterSecretCallback {
     }
 
     private static final Class<?> NAMED_GROUP_CREDENTIALS_CLASS;
+    private static final Class<?> NAMED_GROUP_POSSESSION_CLASS;
     static {
         Class<?> clazz = null;
         try {
@@ -137,67 +139,55 @@ public class MasterSecretCallback {
             log.log(Level.SEVERE, "sun.security.ssl.NamedGroupCredentials not found", e);
         }
         NAMED_GROUP_CREDENTIALS_CLASS = clazz;
+
+        clazz = null;
+        try {
+            clazz = Class.forName("sun.security.ssl.NamedGroupPossession");
+        } catch (ClassNotFoundException e) {
+            log.log(Level.SEVERE, "sun.security.ssl.NamedGroupPossession not found", e);
+        }
+        NAMED_GROUP_POSSESSION_CLASS = clazz;
     }
 
     // Finished$T12FinishedConsumer.onConsumeFinished or Finished$T13FinishedConsumer.onConsumeFinished called
     // context is of type sun.security.ssl.ServerHandshakeContext
     public static void onConsumeFinishedServer(Object context, ByteBuffer message) {
         try {
-            if (context != null) {
-                Object handshakeCredentials = get(context, "handshakeCredentials");
-                if (handshakeCredentials != null) {
-                    String namedGroup = "";
+            int tlsVersion = 13;
+            String namedGroup = null;
+            switch (tlsVersion) {
+                case 12:
+                    namedGroup = getServerNamedGroup12(context);
+                    break;
+                case 13:
+                    namedGroup = getServerNamedGroup13(context);
+                    break;
+                default:
+                    write(getLinePrefix() + "ServerHandshakeContext.handshakeCredentials unhandled TLS version " + tlsVersion);
+                    break;
+            }
+            if (namedGroup != null && namedGroup.length() > 0) {
 
-                    @SuppressWarnings("unchecked")
-                    List<Object> castHandshakeCredentials = (List<Object>) handshakeCredentials;
+                write(getLinePrefix() + "ServerHandshakeContext.handshakeCredentials named group shows: " + namedGroup);
 
-                    for (Object handshakeCredential : castHandshakeCredentials) {
-                        if (handshakeCredential != null) {
-                            // We want to check if handshakeCredential instanceof NamedGroupCredentials
-                            if (NAMED_GROUP_CREDENTIALS_CLASS != null &&
-                                NAMED_GROUP_CREDENTIALS_CLASS.isInstance(handshakeCredential)) {
-                                Method getNamedGroup = handshakeCredential.getClass().getMethod("getNamedGroup");
-                                getNamedGroup.setAccessible(true);
-                                Object getNamedGroupResult = getNamedGroup.invoke(handshakeCredential);
-                                if (getNamedGroupResult != null) {
-                                    // This is a String
-                                    Object namedGroupName = get(getNamedGroupResult, "name");
-                                    if (namedGroupName != null) {
-                                        namedGroup = namedGroupName.toString();
-                                        // Match the first break in Finished.recordEvent
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
+                // Unclear if getting the peer port works
+                Object handshakeSessionObject = get(context, "handshakeSession");
+                if (handshakeSessionObject instanceof SSLSession) {
+                    SSLSession sslSession = (SSLSession) handshakeSessionObject;
+                    String connectionDetails = getConnectionDetails(sslSession);
+                    write(getLinePrefix() + "ServerHandshakeContext.handshakeSession found", connectionDetails);
 
-                    if (namedGroup.length() > 0) {
-
-                        // Unclear if getting the peer port works
-
-                        write(getLinePrefix() + "ServerHandshakeContext.handshakeCredentials named groups shows: " + namedGroup);
-
-                        // Now let's get more details about the session
-                        Object handshakeSessionObject = get(context, "handshakeSession");
-                        if (handshakeSessionObject instanceof SSLSession) {
-                            SSLSession sslSession = (SSLSession) handshakeSessionObject;
-                            String connectionDetails = getConnectionDetails(sslSession);
-                            write(getLinePrefix() + "ServerHandshakeContext.handshakeSession", connectionDetails);
-
-                            // TransportContext
-                            Object transportContext = get(context, "conContext");
-                            if (transportContext != null) {
-                                // SSLTransport
-                                Object transport = get(transportContext, "transport");
-                                if (transport != null) {
-                                    Method getPeerHost = transport.getClass().getMethod("getPeerHost");
-                                    getPeerHost.setAccessible(true);
-                                    Object peerHost = getPeerHost.invoke(transport);
-                                    if (peerHost != null) {
-                                        write(getLinePrefix() + "TransportContext.SSLTransport peer host: " + peerHost, connectionDetails);
-                                    }
-                                }
+                    // TransportContext
+                    Object transportContext = get(context, "conContext");
+                    if (transportContext != null) {
+                        // SSLTransport
+                        Object transport = get(transportContext, "transport");
+                        if (transport != null) {
+                            Method getPeerHost = transport.getClass().getMethod("getPeerHost");
+                            getPeerHost.setAccessible(true);
+                            Object peerHost = getPeerHost.invoke(transport);
+                            if (peerHost != null) {
+                                write(getLinePrefix() + "TransportContext.SSLTransport peer host: " + peerHost, connectionDetails);
                             }
                         }
                     }
@@ -210,6 +200,68 @@ public class MasterSecretCallback {
             }
             log.log(Level.SEVERE, "Error in onConsumeFinishedServer", e);
         }
+    }
+
+    // context is of type sun.security.ssl.ServerHandshakeContext
+    private static String getServerNamedGroup13(Object context) throws IllegalAccessException, NoSuchFieldException, NoSuchMethodException, SecurityException, InvocationTargetException, IOException {
+        if (context != null) {
+            Object handshakePossessions = get(context, "handshakePossessions");
+            if (handshakePossessions != null) {
+                @SuppressWarnings("unchecked")
+                List<Object> castHandshakePossessions = (List<Object>) handshakePossessions;
+
+                for (Object handshakePossession : castHandshakePossessions) {
+                    if (handshakePossession != null) {
+                        if (NAMED_GROUP_POSSESSION_CLASS != null &&
+                            NAMED_GROUP_POSSESSION_CLASS.isInstance(handshakePossession)) {
+                            Method getNamedGroup = handshakePossession.getClass().getMethod("getNamedGroup");
+                            getNamedGroup.setAccessible(true);
+                            Object getNamedGroupResult = getNamedGroup.invoke(handshakePossession);
+                            if (getNamedGroupResult != null) {
+                                // This is a String
+                                Object namedGroupName = get(getNamedGroupResult, "name");
+                                if (namedGroupName != null) {
+                                    return namedGroupName.toString();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // context is of type sun.security.ssl.ServerHandshakeContext
+    private static String getServerNamedGroup12(Object context) throws IllegalAccessException, NoSuchFieldException, NoSuchMethodException, SecurityException, InvocationTargetException {
+        if (context != null) {
+            Object handshakeCredentials = get(context, "handshakeCredentials");
+            if (handshakeCredentials != null) {
+                @SuppressWarnings("unchecked")
+                List<Object> castHandshakeCredentials = (List<Object>) handshakeCredentials;
+
+                for (Object handshakeCredential : castHandshakeCredentials) {
+                    if (handshakeCredential != null) {
+                        // We want to check if handshakeCredential instanceof NamedGroupCredentials
+                        if (NAMED_GROUP_CREDENTIALS_CLASS != null &&
+                            NAMED_GROUP_CREDENTIALS_CLASS.isInstance(handshakeCredential)) {
+                            Method getNamedGroup = handshakeCredential.getClass().getMethod("getNamedGroup");
+                            getNamedGroup.setAccessible(true);
+                            Object getNamedGroupResult = getNamedGroup.invoke(handshakeCredential);
+                            if (getNamedGroupResult != null) {
+                                // This is a String
+                                Object namedGroupName = get(getNamedGroupResult, "name");
+                                if (namedGroupName != null) {
+                                    return namedGroupName.toString();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     // BC 1.57 is the first release providing a JSSE implementation
