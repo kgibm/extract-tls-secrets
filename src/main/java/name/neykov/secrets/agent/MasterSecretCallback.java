@@ -153,45 +153,40 @@ public class MasterSecretCallback {
     // context is of type sun.security.ssl.ServerHandshakeContext
     public static void onConsumeFinishedServer(Object context, ByteBuffer message) {
         try {
-            int tlsVersion = 13;
             String namedGroup = null;
-            switch (tlsVersion) {
-                case 12:
-                    namedGroup = getServerNamedGroup12(context);
-                    break;
-                case 13:
-                    namedGroup = getServerNamedGroup13(context);
-                    break;
-                default:
-                    write(getLinePrefix() + "ServerHandshakeContext.handshakeCredentials unhandled TLS version " + tlsVersion);
-                    break;
-            }
-            if (namedGroup != null && namedGroup.length() > 0) {
 
-                write(getLinePrefix() + "ServerHandshakeContext.handshakeCredentials named group shows: " + namedGroup);
+            if (context != null) {
+                Object handshakePossessions = get(context, "handshakePossessions");
+                if (handshakePossessions != null) {
+                    @SuppressWarnings("unchecked")
+                    List<Object> castHandshakePossessions = (List<Object>) handshakePossessions;
 
-                // Unclear if getting the peer port works
-                Object handshakeSessionObject = get(context, "handshakeSession");
-                if (handshakeSessionObject instanceof SSLSession) {
-                    SSLSession sslSession = (SSLSession) handshakeSessionObject;
-                    String connectionDetails = getConnectionDetails(sslSession);
-                    write(getLinePrefix() + "ServerHandshakeContext.handshakeSession found", connectionDetails);
-
-                    // TransportContext
-                    Object transportContext = get(context, "conContext");
-                    if (transportContext != null) {
-                        // SSLTransport
-                        Object transport = get(transportContext, "transport");
-                        if (transport != null) {
-                            Method getPeerHost = transport.getClass().getMethod("getPeerHost");
-                            getPeerHost.setAccessible(true);
-                            Object peerHost = getPeerHost.invoke(transport);
-                            if (peerHost != null) {
-                                write(getLinePrefix() + "TransportContext.SSLTransport peer host: " + peerHost, connectionDetails);
+                    for (Object handshakePossession : castHandshakePossessions) {
+                        if (handshakePossession != null) {
+                            if (NAMED_GROUP_POSSESSION_CLASS != null &&
+                                NAMED_GROUP_POSSESSION_CLASS.isInstance(handshakePossession)) {
+                                Method getNamedGroup = handshakePossession.getClass().getMethod("getNamedGroup");
+                                getNamedGroup.setAccessible(true);
+                                Object getNamedGroupResult = getNamedGroup.invoke(handshakePossession);
+                                if (getNamedGroupResult != null) {
+                                    // This is a String
+                                    Object namedGroupName = get(getNamedGroupResult, "name");
+                                    if (namedGroupName != null) {
+                                        namedGroup = namedGroupName.toString();
+                                        // There will only ever be one NamedGroupPossession, so we can break
+                                        break;
+                                    }
+                                }
                             }
                         }
                     }
                 }
+            }
+
+            if (namedGroup != null && namedGroup.length() > 0) {
+                write(getLinePrefix() + "ServerHandshakeContext named group found: " + namedGroup);
+            } else {
+                write(getLinePrefix() + "ServerHandshakeContext named group not found. Could be RSA key exchange, DHE with non-standard parameters with non matching FFDHE group, static ECDH in TLS 1.2, etc.");
             }
         } catch (Exception e) {
             try {
@@ -200,68 +195,6 @@ public class MasterSecretCallback {
             }
             log.log(Level.SEVERE, "Error in onConsumeFinishedServer", e);
         }
-    }
-
-    // context is of type sun.security.ssl.ServerHandshakeContext
-    private static String getServerNamedGroup13(Object context) throws IllegalAccessException, NoSuchFieldException, NoSuchMethodException, SecurityException, InvocationTargetException, IOException {
-        if (context != null) {
-            Object handshakePossessions = get(context, "handshakePossessions");
-            if (handshakePossessions != null) {
-                @SuppressWarnings("unchecked")
-                List<Object> castHandshakePossessions = (List<Object>) handshakePossessions;
-
-                for (Object handshakePossession : castHandshakePossessions) {
-                    if (handshakePossession != null) {
-                        if (NAMED_GROUP_POSSESSION_CLASS != null &&
-                            NAMED_GROUP_POSSESSION_CLASS.isInstance(handshakePossession)) {
-                            Method getNamedGroup = handshakePossession.getClass().getMethod("getNamedGroup");
-                            getNamedGroup.setAccessible(true);
-                            Object getNamedGroupResult = getNamedGroup.invoke(handshakePossession);
-                            if (getNamedGroupResult != null) {
-                                // This is a String
-                                Object namedGroupName = get(getNamedGroupResult, "name");
-                                if (namedGroupName != null) {
-                                    return namedGroupName.toString();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        return null;
-    }
-
-    // context is of type sun.security.ssl.ServerHandshakeContext
-    private static String getServerNamedGroup12(Object context) throws IllegalAccessException, NoSuchFieldException, NoSuchMethodException, SecurityException, InvocationTargetException {
-        if (context != null) {
-            Object handshakeCredentials = get(context, "handshakeCredentials");
-            if (handshakeCredentials != null) {
-                @SuppressWarnings("unchecked")
-                List<Object> castHandshakeCredentials = (List<Object>) handshakeCredentials;
-
-                for (Object handshakeCredential : castHandshakeCredentials) {
-                    if (handshakeCredential != null) {
-                        // We want to check if handshakeCredential instanceof NamedGroupCredentials
-                        if (NAMED_GROUP_CREDENTIALS_CLASS != null &&
-                            NAMED_GROUP_CREDENTIALS_CLASS.isInstance(handshakeCredential)) {
-                            Method getNamedGroup = handshakeCredential.getClass().getMethod("getNamedGroup");
-                            getNamedGroup.setAccessible(true);
-                            Object getNamedGroupResult = getNamedGroup.invoke(handshakeCredential);
-                            if (getNamedGroupResult != null) {
-                                // This is a String
-                                Object namedGroupName = get(getNamedGroupResult, "name");
-                                if (namedGroupName != null) {
-                                    return namedGroupName.toString();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return null;
     }
 
     // BC 1.57 is the first release providing a JSSE implementation
