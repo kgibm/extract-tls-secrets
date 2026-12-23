@@ -1,7 +1,7 @@
 # mvn clean package
 # cp target/extract-tls-secrets*.jar .
-# podman build -f Containerfile_java17_tls12 -t liberty .
-# podman run -p 443:9443 --name liberty --rm liberty
+# podman build -f Containerfile --build-arg BASE_IMAGE="icr.io/appcafe/websphere-liberty:kernel-java17-openj9-ubi" -t liberty .
+# podman run -p 443:9443 --env TLS_PROTOCOLS="TLSv1.3" --name liberty --rm liberty
 # podman exec -it liberty java -jar /tmp/extract-tls-secrets-6.0.1-SNAPSHOT.jar attach 1 /tmp/serverhandshakes.log
 # curl -k https://localhost/helloworld
 # podman exec -it liberty cat /tmp/serverhandshakes.log
@@ -18,7 +18,7 @@ ARG BASE_IMAGE
 
 FROM ${BASE_IMAGE}
 
-COPY --chown=default:root server_tls12.xml /config/server.xml
+COPY --chown=default:root server.xml /config/
 
 RUN features.sh
 
