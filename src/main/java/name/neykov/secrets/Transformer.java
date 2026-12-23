@@ -86,7 +86,7 @@ public class Transformer implements ClassFileTransformer {
     private static class FinishedCallback extends InjectCallback {
 
         public FinishedCallback() {
-            super(new String[] {"sun.security.ssl.Finished$T12FinishedConsumer", "sun.security.ssl.Finished$T13FinishedConsumer"});
+            super(new String[] {"sun.security.ssl.Finished$T12FinishedConsumer"});
         }
 
         @Override
