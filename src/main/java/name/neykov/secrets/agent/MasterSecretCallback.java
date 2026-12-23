@@ -5,11 +5,16 @@ import java.io.IOException;
 import java.io.Writer;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.ByteBuffer;
 import java.security.Key;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -28,6 +33,16 @@ public class MasterSecretCallback {
             new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSSZ");
     private static String secretsFileName;
 
+    private static final DateTimeFormatter UTC_MICROS_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'").withZone(ZoneOffset.UTC);
+
+    /** Returns the current UTC date and time with microseconds, e.g. 2026-12-23T03:10:27.553123Z */
+    // Thread.getId is deprecated but the alternative isn't available until Java 19.
+    @SuppressWarnings("deprecation")
+    public static String getLinePrefix() {
+        return "# [" + UTC_MICROS_FORMAT.format(Instant.now()) + "] [0x" + Long.toHexString(Thread.currentThread().getId()) + "] ets: ";
+    }
+
     public static void setSecretsFileName(String secretsFileName) {
         MasterSecretCallback.secretsFileName = secretsFileName;
     }
@@ -38,8 +53,13 @@ public class MasterSecretCallback {
             String connectionDetails = getConnectionDetails(sslSession);
             String sessionKey = bytesToHex(sslSession.getId());
             String masterKey = bytesToHex(masterSecret.getEncoded());
-            write(connectionDetails, "RSA Session-ID:" + sessionKey + " Master-Key:" + masterKey);
+            //write(connectionDetails, "RSA Session-ID:" + sessionKey + " Master-Key:" + masterKey);
+            write(getLinePrefix() + "SSLSessionImpl.setMasterSecret called", connectionDetails);
         } catch (Exception e) {
+            try {
+                write(getLinePrefix() + "onMasterSecret received exception: " + e);
+            } catch (IOException e1) {
+            }
             log.log(Level.WARNING, "Error retrieving master secret from " + sslSession, e);
         }
     }
@@ -51,8 +71,13 @@ public class MasterSecretCallback {
             String connectionDetails = getConnectionDetails(sslSession);
             String clientRandom = bytesToHex((byte[]) get(randomCookie, "random_bytes"));
             String masterKey = bytesToHex(masterSecret.getEncoded());
-            write(connectionDetails, "CLIENT_RANDOM " + clientRandom + " " + masterKey);
+            //write(connectionDetails, "CLIENT_RANDOM " + clientRandom + " " + masterKey);
+            write(getLinePrefix() + "Handshaker.calculateConnectionKeys called", connectionDetails);
         } catch (Exception e) {
+            try {
+                write(getLinePrefix() + "onCalculateKeys received exception: " + e);
+            } catch (IOException e1) {
+            }
             log.log(Level.WARNING, "Error retrieving master secret from " + sslSession, e);
         }
     }
@@ -90,11 +115,86 @@ public class MasterSecretCallback {
             String connectionDetails = getConnectionDetails(sslSession);
             Object clientRandom = get(context, "clientHelloRandom");
             String clientRandomBytes = bytesToHex((byte[]) get(clientRandom, "randomBytes"));
-            write(
-                    connectionDetails,
-                    secretName + " " + clientRandomBytes + " " + bytesToHex(key.getEncoded()));
+            //write(
+            //        connectionDetails,
+            //        secretName + " " + clientRandomBytes + " " + bytesToHex(key.getEncoded()));
+            write(getLinePrefix() + "SSLTrafficKeyDerivation.createKeyDerivation called", connectionDetails);
         } catch (Exception e) {
+            try {
+                write(getLinePrefix() + "onKeyDerivation received exception: " + e);
+            } catch (IOException e1) {
+            }
             log.log(Level.WARNING, "Error retrieving client random secret from " + context, e);
+        }
+    }
+
+    // Finished$T12FinishedConsumer.onConsumeFinished or Finished$T13FinishedConsumer.onConsumeFinished called
+    // context is of type sun.security.ssl.ServerHandshakeContext
+    public static void onConsumeFinishedServer(Object context, ByteBuffer message) {
+        try {
+            if (context != null) {
+                Object handshakeCredentials = get(context, "handshakeCredentials");
+                if (handshakeCredentials != null) {
+                    String namedGroups = "";
+
+                    @SuppressWarnings("unchecked")
+                    List<Object> castHandshakeCredentials = (List<Object>) handshakeCredentials;
+
+                    for (Object handshakeCredential : castHandshakeCredentials) {
+                        if (handshakeCredential != null) {
+                            Method getNamedGroup = handshakeCredential.getClass().getMethod("getNamedGroup");
+                            getNamedGroup.setAccessible(true);
+                            Object getNamedGroupResult = getNamedGroup.invoke(handshakeCredential);
+                            if (getNamedGroupResult != null) {
+                                // This is a String
+                                Object namedGroupName = get(getNamedGroupResult, "name");
+                                if (namedGroupName != null) {
+                                    if (namedGroups.length() > 0) {
+                                        namedGroups += ",";
+                                    }
+                                    namedGroups += namedGroupName.toString();
+                                }
+                            }
+                        }
+                    }
+
+                    if (namedGroups.length() > 0) {
+
+                        // Unclear if getting the peer port works
+
+                        write(getLinePrefix() + "ServerHandshakeContext.handshakeCredentials named groups shows: " + namedGroups);
+
+                        // Now let's get more details about the session
+                        Object handshakeSessionObject = get(context, "handshakeSession");
+                        if (handshakeSessionObject instanceof SSLSession) {
+                            SSLSession sslSession = (SSLSession) handshakeSessionObject;
+                            String connectionDetails = getConnectionDetails(sslSession);
+                            write(getLinePrefix() + "ServerHandshakeContext.handshakeSession", connectionDetails);
+
+                            // TransportContext
+                            Object transportContext = get(context, "conContext");
+                            if (transportContext != null) {
+                                // SSLTransport
+                                Object transport = get(transportContext, "transport");
+                                if (transport != null) {
+                                    Method getPeerHost = transport.getClass().getMethod("getPeerHost");
+                                    getPeerHost.setAccessible(true);
+                                    Object peerHost = getPeerHost.invoke(transport);
+                                    if (peerHost != null) {
+                                        write(getLinePrefix() + "TransportContext.SSLTransport peer host: " + peerHost, connectionDetails);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            try {
+                write(getLinePrefix() + "onConsumeFinishedServer received exception: " + e);
+            } catch (IOException e1) {
+            }
+            log.log(Level.SEVERE, "Error in onConsumeFinishedServer", e);
         }
     }
 
@@ -121,9 +221,9 @@ public class MasterSecretCallback {
             String clientRandom = bytesToHex((byte[]) get(secParams, "clientRandom"));
             Object masterSecret = get(secParams, "masterSecret");
             String masterKey = bytesToHex((byte[]) get(masterSecret, "data"));
-            write(
-                    getBcConnectionDetails(secParams),
-                    "CLIENT_RANDOM " + clientRandom + " " + masterKey);
+            //write(
+            //        getBcConnectionDetails(secParams),
+            //        "CLIENT_RANDOM " + clientRandom + " " + masterKey);
         } catch (Exception e) {
             log.log(Level.WARNING, "Error retrieving BCJSSE TLS 1.0-1.2 master secret", e);
         }
@@ -140,16 +240,16 @@ public class MasterSecretCallback {
                     bytesToHex((byte[]) get(trafficSecretClient, "data"));
             String serverHandshakeTrafficSecret =
                     bytesToHex((byte[]) get(trafficSecretServer, "data"));
-            write(
-                    getBcConnectionDetails(secParams),
-                    "CLIENT_HANDSHAKE_TRAFFIC_SECRET "
-                            + clientRandom
-                            + " "
-                            + clientHandshakeTrafficSecret,
-                    "SERVER_HANDSHAKE_TRAFFIC_SECRET "
-                            + clientRandom
-                            + " "
-                            + serverHandshakeTrafficSecret);
+            // write(
+            //         getBcConnectionDetails(secParams),
+            //         "CLIENT_HANDSHAKE_TRAFFIC_SECRET "
+            //                 + clientRandom
+            //                 + " "
+            //                 + clientHandshakeTrafficSecret,
+            //         "SERVER_HANDSHAKE_TRAFFIC_SECRET "
+            //                 + clientRandom
+            //                 + " "
+            //                 + serverHandshakeTrafficSecret);
         } catch (Exception e) {
             log.log(Level.WARNING, "Error retrieving BCJSSE TLS 1.3 handshake secrets", e);
         }
@@ -166,11 +266,11 @@ public class MasterSecretCallback {
             String clientAppTrafficSecret = bytesToHex((byte[]) get(trafficSecretClient, "data"));
             String serverAppTrafficSecret = bytesToHex((byte[]) get(trafficSecretServer, "data"));
             String exporterSecret = bytesToHex((byte[]) get(exporterMasterSecret, "data"));
-            write(
-                    getBcConnectionDetails(secParams),
-                    "CLIENT_TRAFFIC_SECRET_0 " + clientRandom + " " + clientAppTrafficSecret,
-                    "SERVER_TRAFFIC_SECRET_0 " + clientRandom + " " + serverAppTrafficSecret,
-                    "EXPORTER_SECRET " + clientRandom + " " + exporterSecret);
+            // write(
+            //         getBcConnectionDetails(secParams),
+            //         "CLIENT_TRAFFIC_SECRET_0 " + clientRandom + " " + clientAppTrafficSecret,
+            //         "SERVER_TRAFFIC_SECRET_0 " + clientRandom + " " + serverAppTrafficSecret,
+            //         "EXPORTER_SECRET " + clientRandom + " " + exporterSecret);
         } catch (Exception e) {
             log.log(Level.WARNING, "Error retrieving BCJSSE TLS 1.3 application secrets", e);
         }
@@ -201,18 +301,14 @@ public class MasterSecretCallback {
             Key masterSecret = (Key) getMasterSecret.invoke(spec);
             String clientRandomHex = bytesToHex(clientRandom);
             String masterKeyHex = bytesToHex(masterSecret.getEncoded());
-            write("CLIENT_RANDOM " + clientRandomHex + " " + masterKeyHex);
+            //write("CLIENT_RANDOM " + clientRandomHex + " " + masterKeyHex);
         } catch (Exception e) {
             log.log(Level.WARNING, "Error retrieving IBM JSSE2 master secret.", e);
         }
     }
 
     private static String getConnectionDetails(SSLSession sslSession) {
-        String dateNow;
-        synchronized (DATE_FMT) {
-            dateNow = DATE_FMT.format(new Date());
-        }
-
+        String sessionKey = bytesToHex(sslSession.getId());
         String peerHost = sslSession.getPeerHost();
         int portHost = sslSession.getPeerPort();
         String protocol = sslSession.getProtocol();
@@ -220,9 +316,13 @@ public class MasterSecretCallback {
         String peerHostSection = "";
         if (peerHost != null) {
             peerHostSection = "Peer: " + peerHost + ":" + portHost + ", ";
+        } else {
+            peerHostSection = "Peer host info null, ";
         }
-        return "# "
-                + dateNow
+        return ""
+                + getLinePrefix()
+                + "session key: "
+                + sessionKey
                 + " "
                 + peerHostSection
                 + "CipherSuite: "
