@@ -20,6 +20,8 @@ COPY --chown=default:root server_tls13.xml /config/server.xml
 
 RUN features.sh
 
+COPY --chown=default:root jvm.options /config/
+
 COPY --chown=default:root helloworldjsp.war /config/apps
 
 COPY --chown=default:root extract-tls-secrets*.jar /tmp/

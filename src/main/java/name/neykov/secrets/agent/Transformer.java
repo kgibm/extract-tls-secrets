@@ -218,12 +218,12 @@ public class Transformer implements ClassFileTransformer {
 
     private static final InjectCallback[] TRANSFORMERS =
             new InjectCallback[] {
-                new SessionInjectCallback(),
-                new HandshakerInjectCallback(),
-                new SSLTrafficKeyDerivation(),
-                new BcTlsProtocolInjectCallback(),
-                new BcTlsUtilsInjectCallback(),
-                new IbmKeyMaterialInjectCallback(),
+                //new SessionInjectCallback(),
+                //new HandshakerInjectCallback(),
+                //new SSLTrafficKeyDerivation(),
+                //new BcTlsProtocolInjectCallback(),
+                //new BcTlsUtilsInjectCallback(),
+                //new IbmKeyMaterialInjectCallback(),
                 new FinishedCallback(),
             };
 

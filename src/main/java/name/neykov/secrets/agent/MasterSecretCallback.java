@@ -174,11 +174,27 @@ public class MasterSecretCallback {
                 }
             }
 
-            if (namedGroup != null && namedGroup.length() > 0) {
-                write(getLinePrefix() + "ServerHandshakeContext named group found: " + namedGroup);
-            } else {
-                write(getLinePrefix() + "ServerHandshakeContext named group not found. Could be RSA key exchange, DHE with non-standard parameters with non matching FFDHE group, static ECDH in TLS 1.2, etc.");
+            String connectionDetails = null;
+            // Now let's get more details about the session
+            Object handshakeSessionObject = get(context, "handshakeSession");
+            if (handshakeSessionObject instanceof SSLSession) {
+                SSLSession sslSession = (SSLSession) handshakeSessionObject;
+                connectionDetails = getConnectionDetails(sslSession);
             }
+
+            String finalLine = null;
+
+            if (namedGroup != null && namedGroup.length() > 0) {
+                finalLine = getLinePrefix() + "Server handshake finished. Named group found: " + namedGroup;
+            } else {
+                finalLine = getLinePrefix() + "Server handshake finished. Named group not found. Could be RSA key exchange, DHE with non-standard parameters with non matching FFDHE group, static ECDH in TLS 1.2, etc.";
+            }
+
+            if (connectionDetails != null) {
+                finalLine += " ; " + connectionDetails;
+            }
+
+            write(finalLine);
         } catch (Exception e) {
             try {
                 write(getLinePrefix() + "onConsumeFinishedServer received exception: " + e);
@@ -305,20 +321,19 @@ public class MasterSecretCallback {
         String cipherSuite = sslSession.getCipherSuite();
         String peerHostSection = "";
         if (peerHost != null) {
-            peerHostSection = "Peer: " + peerHost + ":" + portHost + ", ";
+            peerHostSection = "peer: " + peerHost + ":" + portHost;
         } else {
-            peerHostSection = "Peer host info null, ";
+            peerHostSection = "peer host info null";
         }
         return ""
-                + getLinePrefix()
                 + "session key: "
                 + sessionKey
-                + " "
-                + peerHostSection
-                + "CipherSuite: "
+                + ", cipher suite: "
                 + cipherSuite
-                + ", Protocol: "
-                + protocol;
+                + ", protocol: "
+                + protocol
+                + ", "
+                + peerHostSection;
     }
 
     private static String getBcConnectionDetails(Object secParams)
