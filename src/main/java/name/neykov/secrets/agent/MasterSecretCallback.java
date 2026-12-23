@@ -129,18 +129,9 @@ public class MasterSecretCallback {
         }
     }
 
-    private static final Class<?> NAMED_GROUP_CREDENTIALS_CLASS;
     private static final Class<?> NAMED_GROUP_POSSESSION_CLASS;
     static {
         Class<?> clazz = null;
-        try {
-            clazz = Class.forName("sun.security.ssl.NamedGroupCredentials");
-        } catch (ClassNotFoundException e) {
-            log.log(Level.SEVERE, "sun.security.ssl.NamedGroupCredentials not found", e);
-        }
-        NAMED_GROUP_CREDENTIALS_CLASS = clazz;
-
-        clazz = null;
         try {
             clazz = Class.forName("sun.security.ssl.NamedGroupPossession");
         } catch (ClassNotFoundException e) {

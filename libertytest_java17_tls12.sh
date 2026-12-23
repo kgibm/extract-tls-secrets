@@ -1,5 +1,5 @@
 #!/bin/sh
-set -x
+set -e
 mvn clean package
 cp target/extract-tls-secrets*.jar .
 podman build -f Containerfile_java17_tls12 -t liberty .
