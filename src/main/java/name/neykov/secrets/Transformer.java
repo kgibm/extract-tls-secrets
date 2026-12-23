@@ -86,13 +86,22 @@ public class Transformer implements ClassFileTransformer {
     private static class FinishedCallback extends InjectCallback {
 
         public FinishedCallback() {
-            super(new String[] {"sun.security.ssl.Finished$T12FinishedConsumer"});
+            super(new String[] {"sun.security.ssl.Finished$T12FinishedConsumer", "sun.security.ssl.Finished$T13FinishedConsumer"});
         }
 
         @Override
         protected void instrumentClass(CtClass instrumentedClass) throws CannotCompileException, NotFoundException {
-            CtMethod method = instrumentedClass.getDeclaredMethod("onConsumeFinished");
-            method.insertAfter(MasterSecretCallback.class.getName() + ".onConsumeFinished($1, $2);");
+            CtMethod[] methods = instrumentedClass.getDeclaredMethods("onConsumeFinished");
+            for (CtMethod method : methods) {
+                String methodSignature = method.getSignature();
+                if (methodSignature.contains("ServerHandshakeContext")) {
+                    method.insertAfter(MasterSecretCallback.class.getName() + ".onConsumeFinishedServer($1, $2);");
+
+                // } else if (methodSignature.contains("ClientHandshakeContext")) {
+                //   // There's also ClientHandshakeContext but we're not interested in that.
+                
+                }
+            }
         }
 
     }
