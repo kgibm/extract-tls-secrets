@@ -1,2 +1,4 @@
-docker image rm ssl-secrets-utils | true
-docker image rm ssl-secrets-tomcat | true
+#!/bin/bash
+CONTAINER_RUNTIME="${CONTAINER_RUNTIME:-docker}"
+${CONTAINER_RUNTIME} image rm ssl-secrets-utils | true
+${CONTAINER_RUNTIME} image rm ssl-secrets-tomcat | true
