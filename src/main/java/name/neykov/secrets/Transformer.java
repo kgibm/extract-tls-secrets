@@ -83,6 +83,20 @@ public class Transformer implements ClassFileTransformer {
 
     }
 
+    private static class FinishedCallback extends InjectCallback {
+
+        public FinishedCallback() {
+            super(new String[] {"sun.security.ssl.Finished$T12FinishedConsumer", "sun.security.ssl.Finished$T13FinishedConsumer"});
+        }
+
+        @Override
+        protected void instrumentClass(CtClass instrumentedClass) throws CannotCompileException, NotFoundException {
+            CtMethod method = instrumentedClass.getDeclaredMethod("onConsumeFinished");
+            method.insertAfter(MasterSecretCallback.class.getName() + ".onConsumeFinished($1, $2);");
+        }
+
+    }
+
     private static class SSLTrafficKeyDerivation extends InjectCallback {
 
         public SSLTrafficKeyDerivation() {
@@ -100,7 +114,8 @@ public class Transformer implements ClassFileTransformer {
     private static final InjectCallback[] TRANSFORMERS = new InjectCallback[] {
             new SessionInjectCallback(),
             new HandshakerInjectCallback(),
-            new SSLTrafficKeyDerivation()
+            new SSLTrafficKeyDerivation(),
+            new FinishedCallback(),
     };
     private File jarFile;
 

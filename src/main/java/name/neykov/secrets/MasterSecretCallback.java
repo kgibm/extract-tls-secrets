@@ -30,6 +30,9 @@ public class MasterSecretCallback {
             String sessionKey = bytesToHex(sslSession.getId());
             String masterKey = bytesToHex(masterSecret.getEncoded());
             write("RSA Session-ID:" + sessionKey + " Master-Key:" + masterKey);
+            write("Hello world MasterSecretCallback cipher suite: " + sslSession.getCipherSuite() + ", host: " + sslSession.getPeerHost() + ", port: " + sslSession.getPeerPort() + ", algorithm: " + masterSecret.getAlgorithm());
+            
+            
         } catch (Exception e) {
             log.log(Level.WARNING, "Error retrieving master secret from " + sslSession, e);
         }
@@ -75,6 +78,14 @@ public class MasterSecretCallback {
             write(secretName + " " + clientRandomBytes + " " + bytesToHex(key.getEncoded()));
         } catch (Exception e) {
             log.log(Level.WARNING, "Error retrieving client random secret from " + context, e);
+        }
+    }
+
+    public static void onConsumeFinished(Object context, SecretKey key) {
+        try {
+            write("onConsumeFinished called");
+        } catch (Exception e) {
+            log.log(Level.WARNING, "Error in onConsumeFinished", e);
         }
     }
 
