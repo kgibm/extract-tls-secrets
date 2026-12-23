@@ -5,13 +5,7 @@
 # podman exec -it liberty java -jar /tmp/extract-tls-secrets-6.0.1-SNAPSHOT.jar attach 1 /tmp/serverhandshakes.log
 # curl -k https://localhost/helloworld
 # podman exec -it liberty cat /tmp/serverhandshakes.log
-  # [2026-12-23T05:06:38.369408Z] [0x34] ets: SSLSessionImpl.setMasterSecret called
-  # [2026-12-23T05:06:38.369323Z] [0x34] ets: session key: F93681C95A86915DCB0925175DE0AF179F3C75974597EA663189BEB28AD5B922 Peer host info null, CipherSuite: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, Protocol: TLSv1.2
-  # [2026-12-23T05:06:38.375129Z] [0x34] ets: SSLTrafficKeyDerivation.createKeyDerivation called
-  # [2026-12-23T05:06:38.375038Z] [0x34] ets: session key: F93681C95A86915DCB0925175DE0AF179F3C75974597EA663189BEB28AD5B922 Peer host info null, CipherSuite: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, Protocol: TLSv1.2
-  # [2026-12-23T05:06:38.377068Z] [0x34] ets: ServerHandshakeContext.handshakeCredentials named groups shows: x25519
-  # [2026-12-23T05:06:38.377197Z] [0x34] ets: ServerHandshakeContext.handshakeSession
-  # [2026-12-23T05:06:38.377169Z] [0x34] ets: session key: F93681C95A86915DCB0925175DE0AF179F3C75974597EA663189BEB28AD5B922 Peer host info null, CipherSuite: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, Protocol: TLSv1.2
+  # [2026-12-23T22:30:54.949185Z] [0x3f] ets: Server handshake finished. Named group found: x25519 ; session key: DDA539E8C282FE8410D403C0DEBABC07102B4E21D1C8B98FC39B87BCBDADE277, cipher suite: TLS_AES_256_GCM_SHA384, protocol: TLSv1.3, peer host info null
 # podman exec -it liberty java -jar /tmp/extract-tls-secrets-6.0.1-SNAPSHOT.jar detach 1
 
 ARG BASE_IMAGE
