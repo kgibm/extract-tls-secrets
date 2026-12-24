@@ -151,7 +151,7 @@ public class AgentMain {
         }
     }
 
-    private static void attach(String secretsPath, Instrumentation inst, File jarFile) {
+    private static void attach(String agentArgs, Instrumentation inst, File jarFile) {
         if (activeTransformer != null) {
             log.warning("Already attached; ignoring attach request.");
             return;
@@ -160,7 +160,7 @@ public class AgentMain {
         openBaseModule(inst);
 
         // MasterSecretCallback is loaded in boot class loader
-        String canonicalSecretsPath = getCanonicalSecretsPath(secretsPath);
+        String canonicalSecretsPath = getCanonicalSecretsPath(agentArgs);
         MasterSecretCallback.setSecretsFileName(canonicalSecretsPath);
 
         activeTransformer = new Transformer();

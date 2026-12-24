@@ -38,10 +38,8 @@ public class MasterSecretCallback {
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'").withZone(ZoneOffset.UTC);
 
     /** Returns the current UTC date and time with microseconds, e.g. 2026-12-23T03:10:27.553123Z */
-    // Thread.getId is deprecated but the alternative isn't available until Java 19.
-    @SuppressWarnings("deprecation")
     public static String getLinePrefix() {
-        return "# [" + UTC_MICROS_FORMAT.format(Instant.now()) + "] [0x" + Long.toHexString(Thread.currentThread().getId()) + "] ets: ";
+        return "# [" + UTC_MICROS_FORMAT.format(Instant.now()) + "] [0x" + Long.toHexString(Thread.currentThread().getId()) + "] [" + Thread.currentThread().getName() + "] ets: ";
     }
 
     public static void setSecretsFileName(String secretsFileName) {
@@ -357,13 +355,18 @@ public class MasterSecretCallback {
         return "# " + dateNow + " BCJSSE CipherSuite: " + cipherSuite + ", Protocol: " + protocol;
     }
 
-    private static synchronized void write(String... secrets) throws IOException {
+    private static synchronized void write(String... lines) throws IOException {
+        /*
         Writer out = new FileWriter(secretsFileName, true);
-        for (String secret : secrets) {
-            out.write(secret);
+        for (String line : lines) {
+            out.write(line);
             out.write(NL);
         }
         out.close();
+        */
+        for (String line : lines) {
+            System.out.println(line);
+        }
     }
 
     private static final char[] hexArray = "0123456789ABCDEF".toCharArray();
