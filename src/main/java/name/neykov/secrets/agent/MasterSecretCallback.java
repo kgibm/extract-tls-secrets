@@ -314,7 +314,7 @@ public class MasterSecretCallback {
     }
 
     private static String getConnectionDetails(SSLSession sslSession) {
-        String sessionKey = bytesToHex(sslSession.getId());
+        //String sessionKey = bytesToHex(sslSession.getId());
         String peerHost = sslSession.getPeerHost();
         int portHost = sslSession.getPeerPort();
         String protocol = sslSession.getProtocol();
@@ -323,15 +323,15 @@ public class MasterSecretCallback {
         if (peerHost != null) {
             peerHostSection = "peer: " + peerHost + ":" + portHost;
         } else {
-            peerHostSection = "peer host info null";
+            peerHostSection = "peer: null";
         }
         return ""
-                + "session key: "
-                + sessionKey
-                + ", cipher suite: "
+                + "cipher suite: "
                 + cipherSuite
                 + ", protocol: "
                 + protocol
+                //+ ", session key: "
+                //+ sessionKey
                 + ", "
                 + peerHostSection;
     }
