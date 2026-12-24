@@ -32,14 +32,12 @@ if [ "${TLS_PROTOCOLS}" = "" ]; then
   done
 fi
 
-rm extract-tls-secrets*.jar
 mvn clean package
-cp target/extract-tls-secrets*.jar .
 podman stop liberty >/dev/null 2>&1 || true
 podman build -f Containerfile --build-arg BASE_IMAGE="${BASE_IMAGE}" -t liberty .
 podman run -p 443:9443 --env TLS_PROTOCOLS="${TLS_PROTOCOLS}" --name liberty --rm liberty &
 sleep 3
-podman exec -it liberty java -jar /tmp/extract-tls-secrets-6.0.4-SNAPSHOT.jar attach 1 /tmp/serverhandshakes.log
+podman exec -it liberty java -jar /tmp/extract-tls-secrets.jar attach 1
 curl -k https://localhost/helloworld
 podman exec -it liberty cat /tmp/serverhandshakes.log || true
 podman exec -it liberty cat /logs/messages.log
