@@ -173,10 +173,11 @@ public class MasterSecretCallback {
             }
 
             String connectionDetails = null;
+            SSLSession sslSession = null;
             // Now let's get more details about the session
             Object handshakeSessionObject = get(context, "handshakeSession");
             if (handshakeSessionObject instanceof SSLSession) {
-                SSLSession sslSession = (SSLSession) handshakeSessionObject;
+                sslSession = (SSLSession) handshakeSessionObject;
                 connectionDetails = getConnectionDetails(sslSession);
             }
 
@@ -184,6 +185,9 @@ public class MasterSecretCallback {
 
             if (namedGroup != null && namedGroup.length() > 0) {
                 finalLine = getLinePrefix() + "Server handshake finished. Named group found: " + namedGroup;
+                if (sslSession != null) {
+                    sslSession.putValue("tls_server_handshake_named_group_possession", namedGroup);
+                }
             } else {
                 finalLine = getLinePrefix() + "Server handshake finished. Named group not found. Could be RSA key exchange, DHE with non-standard parameters with non matching FFDHE group, static ECDH in TLS 1.2, etc.";
             }
